@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Face Authentication</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: radial-gradient(circle at top right, #1e1b4b, #020617);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(30px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 80px rgba(0, 0, 0, 0.6), 0 0 20px rgba(99, 102, 241, 0.1);
+        }
+
+        .shimmer {
+            background: linear-gradient(90deg, transparent, rgba(99, 102, 241, 0.15), transparent);
+            background-size: 200% 100%;
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .pulse-border {
+            animation: pulse-border 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(99, 102, 241, 0.3); box-shadow: 0 0 10px rgba(99, 102, 241, 0.1); }
+            50% { border-color: rgba(99, 102, 241, 0.7); box-shadow: 0 0 30px rgba(99, 102, 241, 0.3); }
+        }
+
+        #video-container img {
+            mask-image: linear-gradient(to bottom, black 90%, transparent 100%);
+            border-radius: 1.5rem;
+        }
+
+        .status-glow-green { box-shadow: 0 0 20px rgba(34, 197, 94, 0.3); }
+        .status-glow-indigo { box-shadow: 0 0 20px rgba(99, 102, 241, 0.3); }
+    </style>
+</head>
+<body class="p-4">
+    
+    <div class="relative w-full max-w-4xl mx-auto">
+        <!-- Intense background decorative blobs -->
+        <div class="absolute -top-24 -left-24 w-96 h-96 bg-indigo-600/20 rounded-full blur-[120px]"></div>
+        <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-purple-600/15 rounded-full blur-[120px]"></div>
+
+        <div class="glass-card rounded-[3rem] p-10 md:p-14 relative overflow-hidden transition-all duration-500">
+            <!-- Header -->
+            <div class="text-center mb-10">
+                <div class="inline-block px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 mb-4">
+                    <span class="text-xs font-bold text-indigo-400 uppercase tracking-[0.2em]">Secure Authentication</span>
+                </div>
+                <h1 class="text-5xl font-extrabold text-white tracking-tight mb-3">Identity Access</h1>
+                <p class="text-slate-400 text-lg">Position your face within the frame for verification</p>
+            </div>
+
+            <!-- Face Scanner Card (MUCH BIGGER) -->
+            <div class="relative rounded-[2rem] overflow-hidden border-2 pulse-border aspect-video bg-black/60 mb-10 shadow-2xl overflow-hidden" id="video-container">
+                <img id="video-feed" src="/video_feed" class="w-full h-full object-cover" alt="Camera Feed">
+                
+                <!-- Scanner UI Overlays -->
+                <div class="absolute top-8 left-8 w-16 h-16 border-t-4 border-l-4 border-indigo-400/50 rounded-tl-xl"></div>
+                <div class="absolute top-8 right-8 w-16 h-16 border-t-4 border-r-4 border-indigo-400/50 rounded-tr-xl"></div>
+                <div class="absolute bottom-8 left-8 w-16 h-16 border-b-4 border-l-4 border-indigo-400/50 rounded-bl-xl"></div>
+                <div class="absolute bottom-8 right-8 w-16 h-16 border-b-4 border-r-4 border-indigo-400/50 rounded-br-xl"></div>
+                
+                <!-- Scanning Line -->
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-indigo-400 to-transparent opacity-40 animate-[scan_3s_ease-in-out_infinite]" style="animation: scan 3s ease-in-out infinite;"></div>
+                <style>
+                    @keyframes scan {
+                        0%, 100% { top: 5%; }
+                        50% { top: 95%; }
+                    }
+                </style>
+                
+                <div class="absolute inset-0 shimmer opacity-10 pointer-events-none"></div>
+            </div>
+
+            <!-- Identity Label -->
+            <div class="flex flex-col items-center">
+                <div id="status-card" class="w-full py-6 px-10 rounded-3xl bg-slate-800/40 border border-slate-700/50 flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-500">
+                    <div class="flex items-center gap-6">
+                        <div id="status-dot-container" class="relative">
+                            <div id="status-dot" class="w-5 h-5 rounded-full bg-slate-500 transition-colors duration-300"></div>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-sm uppercase tracking-widest text-slate-500 font-bold mb-1" id="status-label">System State</span>
+                            <span class="text-3xl font-bold text-white tracking-tight" id="user-name">Initializing...</span>
+                        </div>
+                    </div>
+                    <div id="action-hint" class="text-slate-500 font-medium italic text-right hidden md:block">
+                        Awaiting positive identification
+                    </div>
+                </div>
+            </div>
+
+            <!-- Full Page Success Overlay -->
+            <div id="success-overlay" class="absolute inset-0 bg-indigo-600/95 flex flex-col items-center justify-center translate-y-full transition-transform duration-700 ease-in-out z-50">
+                <div class="w-32 h-32 rounded-full bg-white flex items-center justify-center mb-8 shadow-2xl shadow-white/20">
+                    <svg class="w-16 h-16 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                </div>
+                <h2 class="text-5xl font-black text-white mb-2">ACCESS GRANTED</h2>
+                <p class="text-indigo-100 text-xl font-medium animate-pulse">Establishing secure connection...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const userNameEl = document.getElementById('user-name');
+        const statusLabelEl = document.getElementById('status-label');
+        const statusDotEl = document.getElementById('status-dot');
+        const statusCardEl = document.getElementById('status-card');
+        const successOverlay = document.getElementById('success-overlay');
+        const actionHint = document.getElementById('action-hint');
+
+        let isRedirecting = false;
+
+        async function checkAuth() {
+            if (isRedirecting) return;
+
+            try {
+                const response = await fetch('/auth_status');
+                const data = await response.json();
+
+                if (data.authenticated) {
+                    isRedirecting = true;
+                    // Visual feedback
+                    userNameEl.innerText = data.user;
+                    statusLabelEl.innerText = "Identity Verified";
+                    statusDotEl.className = "w-5 h-5 rounded-full bg-green-400 status-glow-green shadow-[0_0_20px_rgba(74,222,128,0.5)]";
+                    statusCardEl.classList.add('bg-green-500/10', 'border-green-500/30');
+                    actionHint.innerText = "Permissions validated";
+                    actionHint.className = "text-green-400 font-bold italic";
+
+                    // Trigger Redirect Animation
+                    setTimeout(() => {
+                        successOverlay.classList.remove('translate-y-full');
+                        successOverlay.classList.add('translate-y-0');
+                        
+                        // Release camera and redirect
+                        setTimeout(async () => {
+                            try {
+                                await fetch('/release_camera', { method: 'POST' });
+                            } catch (e) {
+                                console.error("Failed to release camera", e);
+                            }
+                            window.location.href = "http://localhost:5173/camera";
+                        }, 2500);
+                    }, 1000);
+                } else if (data.looking) {
+                    statusLabelEl.innerText = "Live Analysis";
+                    userNameEl.innerText = "Verifying biometric data...";
+                    statusDotEl.className = "w-5 h-5 rounded-full bg-indigo-400 status-glow-indigo animate-pulse";
+                    actionHint.innerText = "Scanning face...";
+                } else {
+                    statusLabelEl.innerText = "Awaiting Subject";
+                    userNameEl.innerText = "Waiting for entry...";
+                    statusDotEl.className = "w-5 h-5 rounded-full bg-slate-600";
+                    statusCardEl.classList.remove('bg-green-500/10', 'border-green-500/30');
+                    actionHint.innerText = "No biometric data detected";
+                }
+            } catch (err) {
+                console.error("Auth check failed", err);
+            }
+        }
+
+        // Fast polling for responsiveness
+        setInterval(checkAuth, 800);
+    </script>
+</body>
+</html>
