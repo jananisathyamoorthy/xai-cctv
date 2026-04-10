@@ -1,0 +1,31 @@
+# Python
+**/__pycache__/
+*.py[cod]
+*$py.class
+**/.venv/
+**/venv/
+ENV/
+env/
+.env
+
+# Node.js
+**/node_modules/
+**/dist/
+**/build/
+.npm
+.eslintcache
+
+# Project Specific
+**/unknown_faces/
+**/face/dataset/janani
+
+# IDEs/Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# System Files
+.DS_Store
+Thumbs.db
+desktop.ini

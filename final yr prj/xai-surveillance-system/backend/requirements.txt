@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+python-multipart
+opencv-python
+torch
+torchvision
+ultralytics
+facenet-pytorch
+shap
+lime
+numpy
+pandas
+pydantic
