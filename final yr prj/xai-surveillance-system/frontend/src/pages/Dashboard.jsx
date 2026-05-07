@@ -1,5 +1,5 @@
-import React from 'react';
-import { Shield, Eye, AlertTriangle, Users } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Shield, Eye, AlertTriangle, Users, Camera } from 'lucide-react';
 
 const StatCard = ({ title, value, subtext, icon: Icon, colorClass, delay }) => (
   <div 
@@ -20,6 +20,105 @@ const StatCard = ({ title, value, subtext, icon: Icon, colorClass, delay }) => (
 );
 
 const Dashboard = () => {
+  const [streamActive, setStreamActive] = useState(false);
+  const [backendImage, setBackendImage] = useState(null);
+  const [explanation, setExplanation] = useState("Analyzing scene...");
+  
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const intervalRef = useRef(null);
+
+  useEffect(() => {
+    const startCamera = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+        setStreamActive(true);
+      } catch (err) {
+        console.error("Error accessing webcam in Dashboard:", err);
+      }
+    };
+
+    startCamera();
+
+    return () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        videoRef.current.srcObject.getTracks().forEach(track => track.stop());
+      }
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  const isProcessing = useRef(false);
+
+  useEffect(() => {
+    if (!streamActive) return;
+    
+    let isActive = true;
+
+    const processLoop = async () => {
+      if (!isActive) return;
+      
+      if (!isProcessing.current) {
+        isProcessing.current = true;
+        await captureAndSendFrame();
+        isProcessing.current = false;
+      }
+      
+      setTimeout(processLoop, 50);
+    };
+    
+    processLoop();
+
+    return () => { isActive = false; };
+  }, [streamActive]);
+
+  const captureAndSendFrame = async () => {
+    if (!videoRef.current || !canvasRef.current) return;
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    
+    if (video.videoWidth === 0 || video.videoHeight === 0) return;
+    
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    return new Promise((resolve) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return resolve();
+
+        const formData = new FormData();
+        formData.append('file', blob, 'frame.jpg');
+        formData.append('heatmap', 'true');
+
+        try {
+          const res = await fetch('http://localhost:8000/api/camera_frame', {
+            method: 'POST',
+            body: formData,
+          });
+          
+          const data = await res.json();
+          
+          if (data.image) {
+            setBackendImage(data.image);
+          }
+          if (data.explanation) {
+            setExplanation(data.explanation);
+          }
+        } catch (err) {
+          console.error("Backend error:", err);
+        }
+        resolve();
+      }, 'image/jpeg', 0.8);
+    });
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 h-full flex flex-col">
       <header className="flex justify-between items-center">
@@ -91,11 +190,23 @@ const Dashboard = () => {
                 CAM 01
               </div>
             </div>
-            {/* Placeholder image for camera feed. Assuming we will use react-webcam or video tag later. */}
-            <div className="w-full text-center text-slate-500 flex flex-col items-center">
-              <Eye className="w-12 h-12 mb-3 opacity-20" />
-              <p>Camera feed starting...</p>
-            </div>
+            {/* Active Camera Feed */}
+            <video ref={videoRef} autoPlay playsInline muted className="hidden" />
+            <canvas ref={canvasRef} className="hidden" />
+            
+            {backendImage ? (
+              <img src={backendImage} alt="Annotated Feed" className="w-full h-full object-contain" />
+            ) : (
+              <div className="w-full h-full text-center text-slate-500 flex flex-col items-center justify-center py-10 min-h-[300px]">
+                <Camera className="w-12 h-12 mb-3 opacity-20 animate-pulse" />
+                <p>Initializing live camera feed...</p>
+              </div>
+            )}
+          </div>
+          
+          <div className="mt-4 p-4 rounded-xl bg-slate-900/80 border border-indigo-500/30">
+            <h3 className="text-sm font-semibold text-indigo-400 mb-1">Live Scene Explanation</h3>
+            <p className="text-sm text-slate-300">{explanation}</p>
           </div>
         </div>
 

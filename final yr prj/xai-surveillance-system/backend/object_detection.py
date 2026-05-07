@@ -7,19 +7,15 @@ class ObjectDetector:
         # In a real deployed environment, we might use yolov8s or an optimized model
         self.model = YOLO(model_path)
         
-        # Define what we consider "Suspicious Objects" or relevant objects
-        # COCO IDs for YOLOv8:
-        # 0: person, 24: backpack, 26: handbag, 27: tie, 28: suitcase, 
-        # 43: knife (or relevant weapon ID if custom trained), 73: laptop
-        self.target_classes = [0, 24, 26, 28, 43] 
+        # We will detect all 80 COCO classes, no filtering. 
 
     def detect(self, frame):
         """
         Runs YOLOv8 detection on an OpenCV frame.
         Returns the modified frame with bounding boxes and a list of detections.
         """
-        # Run inference on the frame
-        results = self.model(frame, classes=self.target_classes, conf=0.4, verbose=False)
+        # Run inference on the frame (extreme sensitivity at 0.1 to catch weapons/details)
+        results = self.model(frame, conf=0.1, verbose=False)
         
         detections = []
         # Annotate the frame and extract labels

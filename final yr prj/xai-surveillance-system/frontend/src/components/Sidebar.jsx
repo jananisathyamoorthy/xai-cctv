@@ -1,6 +1,6 @@
 import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Video, UploadCloud, ShieldAlert, Activity, Settings } from 'lucide-react';
+import { NavLink } from 'react-router-dom';
+import { LayoutDashboard, Video, UploadCloud, ShieldAlert, Activity } from 'lucide-react';
 
 const Sidebar = () => {
   const navItems = [
@@ -9,7 +9,6 @@ const Sidebar = () => {
     { name: 'Upload Video', path: '/upload', icon: UploadCloud },
     { name: 'Alerts Panel', path: '/alerts', icon: ShieldAlert },
     { name: 'Analytics', path: '/analytics', icon: Activity },
-    { name: 'Settings', path: '/settings', icon: Settings },
   ];
 
   return (

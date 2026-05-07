@@ -1,6 +1,6 @@
 import requests
 
-EMAIL = "othiraja64@gmail.com"
+EMAIL = "svjpjana203813@gmail.com"
 
 def send_sms_alert():
 

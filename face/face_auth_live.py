@@ -24,6 +24,7 @@ auth_state = {
     "authenticated": False,
     "user": "Unknown",
     "looking": False,
+    "unauthorized": False,
     "last_seen": 0,
     "camera_released": False
 }
@@ -32,7 +33,7 @@ state_lock = threading.Lock()
 # -----------------------
 # Initialize Models
 # -----------------------
-print("⌛ Loading AI models... components may take a few seconds.")
+print("Loading AI models... components may take a few seconds.")
 detector = MTCNN()
 embedder = FaceNet()
 
@@ -43,9 +44,9 @@ try:
     data = np.load("embeddings/face_embeddings.npz", allow_pickle=True)
     known_embeddings = data["embeddings"]
     known_names = data["names"]
-    print(f"✅ Loaded {len(known_names)} known face embeddings.")
+    print(f"Loaded {len(known_names)} known face embeddings.")
 except Exception as e:
-    print(f"❌ Error loading embeddings: {e}")
+    print(f"Error loading embeddings: {e}")
     known_embeddings = []
     known_names = []
 
@@ -87,6 +88,7 @@ class BackgroundCamera:
 
             with state_lock:
                 auth_state["looking"] = False
+                auth_state["unauthorized"] = False
 
             # Detect faces
             try:
@@ -124,11 +126,14 @@ class BackgroundCamera:
                             with state_lock:
                                 auth_state["authenticated"] = True
                                 auth_state["user"] = name
+                                auth_state["unauthorized"] = False
                                 auth_state["last_seen"] = time.time()
                             
                             color = (0, 255, 0)
                             label = f"VERIFIED: {name}"
                         else:
+                            with state_lock:
+                                auth_state["unauthorized"] = True
                             color = (0, 0, 255)
                             label = "UNAUTHORIZED"
                     except:
@@ -152,7 +157,7 @@ class BackgroundCamera:
         if self.video and self.video.isOpened():
             self.video.release()
             self.video = None
-        print("✅ Camera hardware released.")
+        print("Camera hardware released.")
 
 camera = BackgroundCamera()
 

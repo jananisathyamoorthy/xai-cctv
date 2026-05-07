@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Camera, Settings2, Activity, ShieldCheck, BoxSelect, AlertTriangle } from 'lucide-react';
+import { Camera, Activity, ShieldCheck, BoxSelect, AlertTriangle } from 'lucide-react';
 
 const LiveCamera = () => {
   const [activeCam, setActiveCam] = useState(1);
@@ -7,7 +7,8 @@ const LiveCamera = () => {
   const [showBoxes, setShowBoxes] = useState(true);
   const [streamActive, setStreamActive] = useState(false);
   const [backendImage, setBackendImage] = useState(null);
-  const [latestStats, setLatestStats] = useState({ objects: 0, faces: 0, threatLevel: "Low" });
+  const [explanation, setExplanation] = useState("Waiting for AI analysis...");
+  const [latestStats, setLatestStats] = useState({ objects: 0, humans: 0, faces: 0, threatLevel: "Low" });
   
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -38,16 +39,30 @@ const LiveCamera = () => {
     };
   }, []);
 
+  const isProcessing = useRef(false);
+
   useEffect(() => {
     if (!streamActive) return;
+    
+    let isActive = true;
 
-    // Capture and send frame every 1 seconds
-    intervalRef.current = setInterval(() => {
-      captureAndSendFrame();
-    }, 1000);
+    const processLoop = async () => {
+      if (!isActive) return;
+      
+      if (!isProcessing.current) {
+        isProcessing.current = true;
+        await captureAndSendFrame();
+        isProcessing.current = false;
+      }
+      
+      // Request next frame as fast as possible, but only after current finishes
+      setTimeout(processLoop, 50);
+    };
+    
+    processLoop();
 
-    return () => clearInterval(intervalRef.current);
-  }, [streamActive, showBoxes]);
+    return () => { isActive = false; };
+  }, [streamActive, showBoxes, showHeatmap]);
 
   const captureAndSendFrame = async () => {
     if (!videoRef.current || !canvasRef.current) return;
@@ -56,48 +71,60 @@ const LiveCamera = () => {
     const canvas = canvasRef.current;
     
     // Set canvas dimensions to match video
+    if (video.videoWidth === 0 || video.videoHeight === 0) return;
+    
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     
     const ctx = canvas.getContext('2d');
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    // Convert to Blob
-    canvas.toBlob(async (blob) => {
-      if (!blob) return;
+    // Convert to Blob and return Promise to await the fetch
+    return new Promise((resolve) => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return resolve();
 
-      const formData = new FormData();
-      formData.append('file', blob, 'frame.jpg');
-      formData.append('heatmap', showHeatmap ? 'true' : 'false');
+        const formData = new FormData();
+        formData.append('file', blob, 'frame.jpg');
+        formData.append('heatmap', showHeatmap ? 'true' : 'false');
 
-      try {
-        const res = await fetch('http://localhost:8000/api/camera_frame', {
-          method: 'POST',
-          body: formData,
-        });
-        
-        const data = await res.json();
-        
-        if (data.image) {
-          setBackendImage(data.image); // Display annotated image
-        }
-        if (data.detections) {
-          const objectsCount = data.detections.objects ? data.detections.objects.length : 0;
-          const facesCount = data.detections.faces ? data.detections.faces.length : 0;
-          let threat = "Low";
-          if (objectsCount > 3 || facesCount > 2) threat = "Medium";
-          if (objectsCount > 5) threat = "High";
-          
-          setLatestStats({
-            objects: objectsCount,
-            faces: facesCount,
-            threatLevel: threat
+        try {
+          const res = await fetch('http://localhost:8000/api/camera_frame', {
+            method: 'POST',
+            body: formData,
           });
+          
+          const data = await res.json();
+          
+          if (data.image) {
+            setBackendImage(data.image); // Display annotated image
+          }
+          if (data.detections) {
+            const allObjects = Array.isArray(data.detections.objects) ? data.detections.objects : [];
+            const humansCount = allObjects.filter(obj => obj.label === 'person').length;
+            const objectsCount = allObjects.filter(obj => obj.label !== 'person').length;
+            
+            const facesCount = Array.isArray(data.detections.faces) ? data.detections.faces.length : 0;
+            let threat = "Low";
+            if (objectsCount > 3 || humansCount > 2) threat = "Medium";
+            if (humansCount > 5) threat = "High";
+            
+            setLatestStats({
+              objects: objectsCount,
+              humans: humansCount,
+              faces: facesCount,
+              threatLevel: threat
+            });
+          }
+          if (data.explanation) {
+            setExplanation(data.explanation);
+          }
+        } catch (err) {
+          console.error("Backend error:", err);
         }
-      } catch (err) {
-        console.error("Backend error:", err);
-      }
-    }, 'image/jpeg', 0.8);
+        resolve();
+      }, 'image/jpeg', 0.8);
+    });
   };
 
   return (
@@ -106,6 +133,17 @@ const LiveCamera = () => {
         <h1 className="text-3xl font-bold tracking-tight text-white mb-1">Live Feed Analysis</h1>
         <p className="text-slate-400">Real-time object detection and anomaly highlighting</p>
       </header>
+
+      {latestStats.threatLevel === 'High' && (
+        <div className="p-4 bg-rose-600 rounded-xl border-2 border-rose-400 shadow-lg animate-pulse flex items-center gap-4 text-white">
+           <AlertTriangle className="w-8 h-8" />
+           <div className="flex-1">
+              <h2 className="font-black uppercase text-lg italic">Critical Emergency!</h2>
+              <p className="text-rose-100 text-sm font-bold">Air Crash / Major Fire / Medical Emergency detected. Alerting authorities.</p>
+           </div>
+           <button className="bg-white text-rose-600 px-4 py-2 rounded-lg font-black uppercase text-xs">Notify Hospital</button>
+        </div>
+      )}
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-6 min-h-[500px]">
         {/* Main Feed */}
@@ -184,6 +222,7 @@ const LiveCamera = () => {
                      {latestStats.threatLevel === 'High' ? 'Critical Alert' : latestStats.threatLevel === 'Medium' ? 'Suspicious Activity' : 'System Secure'}
                    </h4>
                    <p className="text-xs text-slate-400 mt-1">
+                     Humans Detected: <span className="text-white font-bold">{latestStats.humans}</span><br />
                      Objects Detected: <span className="text-white font-bold">{latestStats.objects}</span><br />
                      Faces Recognized: <span className="text-white font-bold">{latestStats.faces}</span>
                    </p>
@@ -193,12 +232,12 @@ const LiveCamera = () => {
           
           <div className="glass-card p-5 border-l-2 border-l-purple-500">
             <h4 className="text-sm font-semibold text-slate-200 mb-2 truncate">XAI Explanation</h4>
-            <div className="h-24 rounded bg-slate-900/50 border border-slate-700/50 flex items-center justify-center p-2 text-center text-xs text-slate-400 relative overflow-hidden">
+            <div className="h-24 rounded bg-slate-900/50 border border-slate-700/50 flex items-center justify-center p-4 text-center text-xs text-slate-300 relative overflow-hidden">
               {backendImage && showHeatmap && (
                  <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-purple-500/10 to-transparent animate-pulse-glow pointer-events-none"></div>
               )}
-              <span className="opacity-60 z-10">
-                {showHeatmap ? 'Grad-CAM visualization active. AI is analyzing scene composition.' : 'XAI Overlay disabled.'}
+              <span className="opacity-90 z-10 font-medium">
+                {explanation}
               </span>
             </div>
           </div>

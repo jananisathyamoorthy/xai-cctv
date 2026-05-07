@@ -51,6 +51,7 @@
 
         .status-glow-green { box-shadow: 0 0 20px rgba(34, 197, 94, 0.3); }
         .status-glow-indigo { box-shadow: 0 0 20px rgba(99, 102, 241, 0.3); }
+        .status-glow-red { box-shadow: 0 0 20px rgba(239, 68, 68, 0.3); }
     </style>
 </head>
 <body class="p-4">
@@ -162,20 +163,31 @@
                             } catch (e) {
                                 console.error("Failed to release camera", e);
                             }
-                            window.location.href = "http://localhost:5173/camera";
+                            window.location.href = "http://localhost:5173/dashboard";
                         }, 2500);
                     }, 1000);
+                } else if (data.unauthorized) {
+                    statusLabelEl.innerText = "Access Denied";
+                    userNameEl.innerText = "Unauthorized Individual";
+                    statusDotEl.className = "w-5 h-5 rounded-full bg-red-500 status-glow-red animate-pulse";
+                    statusCardEl.classList.remove('bg-green-500/10', 'border-green-500/30');
+                    statusCardEl.classList.add('bg-red-500/10', 'border-red-500/30');
+                    actionHint.innerText = "Entry not permitted";
+                    actionHint.className = "text-red-500 font-bold italic";
                 } else if (data.looking) {
                     statusLabelEl.innerText = "Live Analysis";
                     userNameEl.innerText = "Verifying biometric data...";
                     statusDotEl.className = "w-5 h-5 rounded-full bg-indigo-400 status-glow-indigo animate-pulse";
+                    statusCardEl.classList.remove('bg-green-500/10', 'border-green-500/30', 'bg-red-500/10', 'border-red-500/30');
                     actionHint.innerText = "Scanning face...";
+                    actionHint.className = "text-slate-500 font-medium italic text-right hidden md:block";
                 } else {
                     statusLabelEl.innerText = "Awaiting Subject";
                     userNameEl.innerText = "Waiting for entry...";
                     statusDotEl.className = "w-5 h-5 rounded-full bg-slate-600";
-                    statusCardEl.classList.remove('bg-green-500/10', 'border-green-500/30');
+                    statusCardEl.classList.remove('bg-green-500/10', 'border-green-500/30', 'bg-red-500/10', 'border-red-500/30');
                     actionHint.innerText = "No biometric data detected";
+                    actionHint.className = "text-slate-500 font-medium italic text-right hidden md:block";
                 }
             } catch (err) {
                 console.error("Auth check failed", err);

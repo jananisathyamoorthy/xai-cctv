@@ -11,3 +11,6 @@ lime
 numpy
 pandas
 pydantic
+google-generativeai
+requests
+Pillow

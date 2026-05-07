@@ -21,15 +21,15 @@ class ExplainableAI:
             if not bbox: continue
             
             x1, y1, x2, y2 = bbox
-            cx = (x1 + x2) // 2
-            cy = (y1 + y2) // 2
-            radius = max((x2 - x1), (y2 - y1)) // 2 + 10
+            cx = int((x1 + x2) / 2)
+            cy = int((y1 + y2) / 2)
+            radius = int(max((x2 - x1), (y2 - y1)) / 2) + 10
             
             # Draw a hot blurred circle centered on the detection
             cv2.circle(overlay, (cx, cy), radius, (0, 0, 255), -1) # Red heatmap center
 
         # Apply gaussian blur to the overlay to make it look like a smooth heatmap
-        overlay = cv2.GaussianBlur(overlay, (99, 99), 0)
+        overlay = cv2.GaussianBlur(overlay, (31, 31), 0)
 
         # Apply a colormap (simulation of jet)
         heatmap = cv2.applyColorMap(overlay[:, :, 2], cv2.COLORMAP_JET)

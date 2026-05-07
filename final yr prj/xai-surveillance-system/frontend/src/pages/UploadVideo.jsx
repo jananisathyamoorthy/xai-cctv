@@ -8,6 +8,8 @@ const UploadVideo = () => {
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState(null);
 
+  const [showFullDetails, setShowFullDetails] = useState(false);
+
   const handleDragOver = (e) => {
     e.preventDefault();
     setIsDragging(true);
@@ -22,12 +24,14 @@ const UploadVideo = () => {
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       setFile(e.dataTransfer.files[0]);
+      setShowFullDetails(false);
     }
   };
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       setFile(e.target.files[0]);
+      setShowFullDetails(false);
     }
   };
 
@@ -37,6 +41,7 @@ const UploadVideo = () => {
     setAnalyzing(true);
     setProgress(0);
     setResult(null);
+    setShowFullDetails(false);
     
     // Simulate progress bar while waiting for backend
     const interval = setInterval(() => {
@@ -108,7 +113,7 @@ const UploadVideo = () => {
                 </div>
                 <div>
                    <h3 className="text-lg font-semibold text-slate-200 truncate max-w-[300px] sm:max-w-md">{file.name}</h3>
-                   <p className="text-slate-400 text-sm mt-1">{(file.size / (1024 * 1024)).toFixed(2)} MB • Ready for analysis</p>
+                   <p className="text-slate-400 text-sm mt-1">{(file.size / (1024 * 1024)).toFixed(2)} MB • {result ? 'Analysis complete' : 'Ready for analysis'}</p>
                 </div>
              </div>
              
@@ -121,6 +126,10 @@ const UploadVideo = () => {
                  </button>
                </div>
              )}
+             
+             {result && showFullDetails && (
+               <button onClick={() => setShowFullDetails(false)} className="btn-secondary text-sm">Back to Summary</button>
+             )}
           </div>
 
           {analyzing && (
@@ -131,7 +140,7 @@ const UploadVideo = () => {
                      <Activity className="w-6 h-6 text-indigo-400 animate-spin" style={{ animationDuration: '3s' }} />
                      <div>
                         <h4 className="font-semibold text-slate-200">Analyzing Feed...</h4>
-                        <p className="text-sm text-slate-400">{progress < 50 ? 'Extrating frames & detecting objects' : 'Generating Explainable AI insights'}</p>
+                        <p className="text-sm text-slate-400">{progress < 50 ? 'Extracting frames & detecting objects' : 'Generating Explainable AI insights'}</p>
                      </div>
                   </div>
                   <span className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">{progress}%</span>
@@ -139,15 +148,34 @@ const UploadVideo = () => {
             </div>
           )}
 
-          {result && (
+          {result && (result.threatLevel === 'High' || result.threatLevel === 'Critical') && (
+            <div className="mb-6 p-6 bg-rose-600 rounded-2xl border-4 border-rose-400 shadow-[0_0_50px_rgba(225,29,72,0.5)] animate-pulse flex flex-col md:flex-row items-center gap-6 text-white overflow-hidden relative">
+               <div className="absolute top-0 right-0 p-4 opacity-20">
+                  <AlertCircle className="w-32 h-32 rotate-12" />
+               </div>
+               <div className="bg-white/20 p-4 rounded-full">
+                  <AlertCircle className="w-10 h-10" />
+               </div>
+               <div className="flex-1 text-center md:text-left z-10">
+                  <h2 className="text-2xl font-black uppercase tracking-tighter italic">Critical Emergency Detected!</h2>
+                  <p className="text-rose-100 font-bold text-lg leading-tight mt-1">Air Crash / Major Fire Accident identified. Alerts have been sent to Emergency Services.</p>
+               </div>
+               <div className="flex gap-3 z-10 w-full md:w-auto">
+                  <button className="bg-white text-rose-600 px-6 py-3 rounded-xl font-black uppercase text-sm hover:bg-rose-50 transition-colors shadow-lg flex-1 md:flex-none">Notify Hospital</button>
+                  <button className="bg-black/30 backdrop-blur text-white px-6 py-3 rounded-xl font-bold uppercase text-sm hover:bg-black/50 transition-colors border border-white/20 flex-1 md:flex-none">Contact Police</button>
+               </div>
+            </div>
+          )}
+
+          {result && !showFullDetails && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in slide-in-from-bottom-8 duration-500">
                <div className="md:col-span-2 space-y-4">
                   <h3 className="text-lg font-semibold text-slate-200 mb-4">Analysis Report</h3>
-                  <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl flex gap-4">
-                     <AlertCircle className="w-6 h-6 text-amber-500 shrink-0" />
+                  <div className={`p-4 rounded-xl flex gap-4 border ${result.threatLevel === 'High' || result.threatLevel === 'Critical' ? 'bg-rose-500/10 border-rose-500/20' : result.threatLevel === 'Medium' ? 'bg-amber-500/10 border-amber-500/20' : 'bg-emerald-500/10 border-emerald-500/20'}`}>
+                     <AlertCircle className={`w-6 h-6 shrink-0 ${result.threatLevel === 'High' || result.threatLevel === 'Critical' ? 'text-rose-500' : result.threatLevel === 'Medium' ? 'text-amber-500' : 'text-emerald-500'}`} />
                      <div>
-                        <h4 className="font-semibold text-amber-500">Medium Threat Detected</h4>
-                        <p className="text-sm text-amber-200/80 mt-1">{result.message}</p>
+                        <h4 className={`font-semibold ${result.threatLevel === 'High' || result.threatLevel === 'Critical' ? 'text-rose-500' : result.threatLevel === 'Medium' ? 'text-amber-500' : 'text-emerald-500'}`}>{result.threatLevel} Threat Detected</h4>
+                        <p className="text-sm text-slate-300 mt-1">{result.message}</p>
                      </div>
                   </div>
                   
@@ -170,10 +198,61 @@ const UploadVideo = () => {
                  <h4 className="font-medium text-slate-200">Processing Complete</h4>
                  <p className="text-sm text-slate-400">XAI heatmaps and alert artifacts have been saved to the database.</p>
                  <div className="pt-4">
-                    <button onClick={() => setFile(null)} className="btn-secondary w-full">Process Another Video</button>
-                    <button className="btn-primary w-full mt-3">View Full Details</button>
+                    <button onClick={() => {setFile(null); setResult(null); setShowFullDetails(false);}} className="btn-secondary w-full">Process Another Video</button>
+                    <button onClick={() => setShowFullDetails(true)} className="btn-primary w-full mt-3">View Full Details</button>
                  </div>
                </div>
+            </div>
+          )}
+
+          {result && showFullDetails && (
+            <div className="space-y-6 animate-in slide-in-from-bottom-8 duration-500">
+              <div className="aspect-video bg-black rounded-xl overflow-hidden border border-slate-700/50 shadow-2xl relative">
+                {file && (
+                  <video 
+                    src={URL.createObjectURL(file)} 
+                    controls 
+                    className="w-full h-full object-contain"
+                    autoPlay
+                  />
+                )}
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                 <div className="md:col-span-2 space-y-4">
+                    <div className="glass-card p-6 border-l-4 border-l-indigo-500">
+                       <h3 className="text-lg font-semibold text-slate-200 mb-3 flex items-center gap-2">
+                         <Activity className="w-5 h-5 text-indigo-400" />
+                         AI Explanation
+                       </h3>
+                       <div className="bg-slate-900/50 rounded-lg p-4 text-slate-300 leading-relaxed border border-slate-700/30">
+                          {result.message}
+                       </div>
+                    </div>
+                 </div>
+                 
+                 <div className="space-y-4">
+                    <div className="glass-card p-5">
+                       <h4 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-700/50 pb-2">Analysis Stats</h4>
+                       <div className="space-y-3">
+                          <div className="flex justify-between items-center">
+                             <span className="text-slate-400 text-sm">Threat Level</span>
+                             <span className={`px-2 py-1 rounded text-xs font-medium ${result.threatLevel === 'High' || result.threatLevel === 'Critical' ? 'bg-rose-500/20 text-rose-400' : result.threatLevel === 'Medium' ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400'}`}>
+                               {result.threatLevel}
+                             </span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                             <span className="text-slate-400 text-sm">Objects</span>
+                             <span className="text-slate-200 font-medium">{result.objectsDetected}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                             <span className="text-slate-400 text-sm">Anomalies</span>
+                             <span className="text-slate-200 font-medium">{result.anomalies}</span>
+                          </div>
+                       </div>
+                    </div>
+                 </div>
+              </div>
             </div>
           )}
         </div>

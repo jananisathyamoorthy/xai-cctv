@@ -4,6 +4,8 @@ import Sidebar from './components/Sidebar';
 import Dashboard from './pages/Dashboard';
 import LiveCamera from './pages/LiveCamera';
 import UploadVideo from './pages/UploadVideo';
+import Analytics from './pages/Analytics';
+import AlertsPanel from './pages/AlertsPanel';
 
 function App() {
   return (
@@ -21,6 +23,8 @@ function App() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/camera" element={<LiveCamera />} />
               <Route path="/upload" element={<UploadVideo />} />
+              <Route path="/analytics" element={<Analytics />} />
+              <Route path="/alerts" element={<AlertsPanel />} />
             </Routes>
           </div>
         </main>
